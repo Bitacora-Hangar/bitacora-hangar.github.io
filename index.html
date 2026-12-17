@@ -236,12 +236,18 @@ details>summary{cursor:pointer;font-weight:600}
       <div id="sent-list" class="stack"></div>
     </div>
     <div id="fleet" class="fleet"><div class="empty">Cargando aviones…</div></div>
+    <div id="bench-wrap" class="stack" hidden>
+      <h2>Bancos de ensayo de motores</h2>
+      <div id="benches" class="fleet"></div>
+    </div>
     <div id="list-box" class="note admin-only" hidden><span id="list-txt"></span> <button type="button" id="list-btn">Agregarlos</button> <span id="list-msg" class="msg"></span></div>
     <details id="add-box" class="panel admin-only">
-      <summary>Agregar avión</summary>
+      <summary>Agregar avión o banco de ensayo</summary>
       <form id="add-form" class="grid2">
-        <div class="field"><label for="add-reg">Matrícula *</label><input id="add-reg" required placeholder="LV-ABC" autocapitalize="characters"></div>
+        <div class="field"><label for="add-tipo">Tipo</label><select id="add-tipo"><option value="avion">Avión</option><option value="banco">Banco de ensayo de motor</option></select></div>
+        <div class="field"><label for="add-reg" id="add-reg-l">Matrícula *</label><input id="add-reg" required placeholder="LV-ABC" autocapitalize="characters"></div>
         <div class="field"><label for="add-model">Modelo</label><input id="add-model" placeholder="Cessna 152"></div>
+        <div class="field" id="add-mt-wrap" hidden><label for="add-mt">Tipo de motor</label><select id="add-mt"><option value="turbofan">Turbofán de dos ejes (N1, N2, ITT)</option><option value="turborreactor">Turborreactor o turbina de un eje (RPM, EGT)</option><option value="turbohelice">Turbohélice (Ng, Np, torque)</option></select></div>
         <div class="field"><label for="add-eng">Motores</label><select id="add-eng"><option value="1">1 motor</option><option value="2">2 motores</option></select></div>
         <div class="field"><label for="add-notes">Notas</label><input id="add-notes" placeholder="Opcional"></div>
         <div class="row" style="grid-column:1/-1"><button class="primary" type="submit">Agregar</button><span id="add-msg" class="msg"></span></div>
@@ -314,18 +320,18 @@ details>summary{cursor:pointer;font-weight:600}
           <div class="block">
             <span class="lbl">Antes de arrancar</span>
             <div class="checks">
-              <label class="check"><input type="checkbox" id="pm-c-calzas"> Calzas puestas</label>
+              <label class="check" id="pm-c-calzas-l"><input type="checkbox" id="pm-c-calzas"> Calzas puestas</label>
               <label class="check"><input type="checkbox" id="pm-c-ext"> Extintor a mano</label>
               <label class="check"><input type="checkbox" id="pm-c-area"> Área despejada</label>
               <label class="check"><input type="checkbox" id="pm-c-viento"> Proa al viento</label>
-              <label class="check"><input type="checkbox" id="pm-c-frenos"> Frenos aplicados</label>
+              <label class="check" id="pm-c-frenos-l"><input type="checkbox" id="pm-c-frenos"> Frenos aplicados</label>
             </div>
           </div>
           <div class="block">
             <span class="lbl">Valores medidos (los que salen de límite se marcan en rojo)</span>
             <div class="tblwrap"><table class="eng" id="pm-table"></table></div>
             <div class="grid3">
-              <div class="field"><label for="pm-vac">Succión / vacío (inHg)</label><input id="pm-vac" inputmode="decimal" class="mono"></div>
+              <div class="field" id="pm-vac-wrap"><label for="pm-vac">Succión / vacío (inHg)</label><input id="pm-vac" inputmode="decimal" class="mono"></div>
             </div>
             <label class="check"><input type="checkbox" id="pm-c-fugas"> Después del corte: sin fugas de aceite ni combustible</label>
             <div id="pm-limsrc" class="note"></div>
@@ -400,7 +406,7 @@ details>summary{cursor:pointer;font-weight:600}
         </div>
 
         <div class="grid2" style="align-items:end" id="state-wrap">
-          <div class="field"><label for="e-state">Cómo quedó el avión</label>
+          <div class="field"><label for="e-state" id="e-state-l">Cómo quedó el avión</label>
             <select id="e-state">
               <option value="ok">Todo en orden</option>
               <option value="pendiente">Hay algo por arreglar</option>
@@ -570,6 +576,84 @@ const PM = [
   {k:"gen",l:"Generador cargando",t:"c"},
   {k:"deadMag",l:"Prueba de masa de magnetos OK",t:"c"}
 ];
+// Bancos de ensayo de motores a turbina: misma bitácora que un avión (tipo:"banco"), con su propia planilla de puesta en marcha
+const LIMS_T = [
+  ["ittArrMax","ITT máx. en el arranque (°C)"],["ittMax","ITT máx. en operación (°C)"],
+  ["n1Max","N1 máx. (%)"],["n2Max","N2 máx. (%)"],["n2RalMin","N2 mín. en ralentí (%)"],
+  ["aceitePresMin","Presión aceite mín. (psi)"],["aceitePresMax","Presión aceite máx. (psi)"],["aceiteTempMax","Temp. aceite máx. (°C)"],
+  ["combPresMin","Presión combustible mín. (psi)"],["combPresMax","Presión combustible máx. (psi)"],["arranqueMax","Tiempo de arranque máx. (s)"]
+];
+const PM_T = [
+  {k:"aceiteQts",l:"Aceite antes (qts)",t:"n"},
+  {k:"p30",l:"Presión de aceite al arrancar",t:"c"},
+  {k:"tArr",l:"Tiempo de arranque hasta ralentí (s)",t:"n",max:"arranqueMax"},
+  {k:"ittArr",l:"ITT máx. durante el arranque (°C)",t:"n",max:"ittArrMax"},
+  {k:"n1Ral",l:"N1 en ralentí (%)",t:"n"},
+  {k:"n2Ral",l:"N2 en ralentí (%)",t:"n",min:"n2RalMin"},
+  {k:"ittRal",l:"ITT en ralentí (°C)",t:"n",max:"ittMax"},
+  {k:"pAceite",l:"Presión de aceite (psi)",t:"n",min:"aceitePresMin",max:"aceitePresMax"},
+  {k:"tAceite",l:"Temperatura de aceite (°C)",t:"n",max:"aceiteTempMax"},
+  {k:"pComb",l:"Presión de combustible (psi)",t:"n",min:"combPresMin",max:"combPresMax"},
+  {k:"flujo",l:"Flujo de combustible máx. (lb/h)",t:"n"},
+  {k:"n1Max",l:"N1 máximo alcanzado (%)",t:"n",max:"n1Max"},
+  {k:"n2Max",l:"N2 máximo alcanzado (%)",t:"n",max:"n2Max"},
+  {k:"ittMax",l:"ITT a máxima potencia (°C)",t:"n",max:"ittMax"},
+  {k:"aceleracion",l:"Aceleración y desaceleración normales",t:"c"},
+  {k:"tRodaje",l:"Tiempo de detención al cortar (s)",t:"n"}
+];
+// Turbohélice (PT6A): generador de gases Ng, hélice Np y torque en lugar de N1/N2
+const LIMS_TP = [
+  ["ittArrMax","ITT máx. en el arranque (°C)"],["ittMax","ITT máx. en operación (°C)"],
+  ["ngMax","Ng máx. (%)"],["ngRalMin","Ng mín. en ralentí (%)"],["npMax","Np máx. (RPM)"],["torqueMax","Torque máx. (psi)"],
+  ["aceitePresMin","Presión aceite mín. (psi)"],["aceitePresMax","Presión aceite máx. (psi)"],["aceiteTempMax","Temp. aceite máx. (°C)"],
+  ["combPresMin","Presión combustible mín. (psi)"],["combPresMax","Presión combustible máx. (psi)"],["arranqueMax","Tiempo de arranque máx. (s)"]
+];
+const PM_TP = [
+  {k:"aceiteQts",l:"Aceite antes (qts)",t:"n"},
+  {k:"p30",l:"Presión de aceite al arrancar",t:"c"},
+  {k:"tArr",l:"Tiempo de arranque hasta ralentí (s)",t:"n",max:"arranqueMax"},
+  {k:"ittArr",l:"ITT máx. durante el arranque (°C)",t:"n",max:"ittArrMax"},
+  {k:"ngRal",l:"Ng en ralentí (%)",t:"n",min:"ngRalMin"},
+  {k:"ittRal",l:"ITT en ralentí (°C)",t:"n",max:"ittMax"},
+  {k:"pAceite",l:"Presión de aceite (psi)",t:"n",min:"aceitePresMin",max:"aceitePresMax"},
+  {k:"tAceite",l:"Temperatura de aceite (°C)",t:"n",max:"aceiteTempMax"},
+  {k:"pComb",l:"Presión de combustible (psi)",t:"n",min:"combPresMin",max:"combPresMax"},
+  {k:"flujo",l:"Flujo de combustible máx. (lb/h)",t:"n"},
+  {k:"ngMax",l:"Ng máximo alcanzado (%)",t:"n",max:"ngMax"},
+  {k:"npMax",l:"Np máximo de la hélice (RPM)",t:"n",max:"npMax"},
+  {k:"torque",l:"Torque máximo (psi)",t:"n",max:"torqueMax"},
+  {k:"ittMax",l:"ITT a máxima potencia (°C)",t:"n",max:"ittMax"},
+  {k:"helice",l:"Hélice: paso y gobernador OK",t:"c"},
+  {k:"aceleracion",l:"Aceleración y desaceleración normales",t:"c"},
+  {k:"tRodaje",l:"Tiempo de detención al cortar (s)",t:"n"}
+];
+// Turborreactor de un eje (Marboré): RPM y temperatura de gases de escape (EGT)
+const LIMS_TJ = [
+  ["egtArrMax","EGT máx. en el arranque (°C)"],["egtMax","EGT máx. en operación (°C)"],
+  ["rpmMax","RPM máx."],["rpmRalMin","RPM mín. en ralentí"],
+  ["aceitePresMin","Presión aceite mín. (psi)"],["aceitePresMax","Presión aceite máx. (psi)"],["aceiteTempMax","Temp. aceite máx. (°C)"],
+  ["combPresMin","Presión combustible mín. (psi)"],["combPresMax","Presión combustible máx. (psi)"],["arranqueMax","Tiempo de arranque máx. (s)"]
+];
+const PM_TJ = [
+  {k:"aceiteQts",l:"Aceite antes (qts)",t:"n"},
+  {k:"p30",l:"Presión de aceite al arrancar",t:"c"},
+  {k:"tArr",l:"Tiempo de arranque hasta ralentí (s)",t:"n",max:"arranqueMax"},
+  {k:"egtArr",l:"EGT máx. durante el arranque (°C)",t:"n",max:"egtArrMax"},
+  {k:"rpmRal",l:"RPM en ralentí",t:"n",min:"rpmRalMin"},
+  {k:"egtRal",l:"EGT en ralentí (°C)",t:"n",max:"egtMax"},
+  {k:"pAceite",l:"Presión de aceite (psi)",t:"n",min:"aceitePresMin",max:"aceitePresMax"},
+  {k:"tAceite",l:"Temperatura de aceite (°C)",t:"n",max:"aceiteTempMax"},
+  {k:"pComb",l:"Presión de combustible (psi)",t:"n",min:"combPresMin",max:"combPresMax"},
+  {k:"rpmMax",l:"RPM máximas alcanzadas",t:"n",max:"rpmMax"},
+  {k:"egtMax",l:"EGT a máximas RPM (°C)",t:"n",max:"egtMax"},
+  {k:"aceleracion",l:"Aceleración y desaceleración normales",t:"c"},
+  {k:"tRodaje",l:"Tiempo de detención al cortar (s)",t:"n"}
+];
+const isBanco = p => p?.tipo==="banco";
+const isTP = p => isBanco(p) && p.motorTipo==="turbohelice";
+const isTJ = p => isBanco(p) && p.motorTipo==="turborreactor";
+const pmRows = p => isTP(p)?PM_TP:isTJ(p)?PM_TJ:isBanco(p)?PM_T:PM;
+const limRows = p => isTP(p)?LIMS_TP:isTJ(p)?LIMS_TJ:isBanco(p)?LIMS_T:LIMS;
 const SAFETY = [["calzas","Calzas"],["ext","Extintor"],["area","Área despejada"],["viento","Proa al viento"],["frenos","Frenos"]];
 
 const S = {db:null,user:null,uid:null,canWrite:true,assets:null,downloads:null,
@@ -731,20 +815,25 @@ const LISTADO=[
   {matricula:"T-143",modelo:"Aero Commander 500U Shrike Commander",motores:2},
   {matricula:"LC-1",modelo:"Bacota LC-1",motores:1,notas:"Sin matrícula en el listado"},
   {matricula:"H-08",modelo:"Sikorsky S-55 Chickasaw",motores:1},
-  {matricula:"E-225",modelo:"Morane-Saulnier MS-760",motores:2}];
+  {matricula:"E-225",modelo:"Morane-Saulnier MS-760",motores:2},
+  {matricula:"TFE731-2",modelo:"Banco de ensayo Garrett TFE731-2",motores:1,tipo:"banco",motorTipo:"turbofan",motorModelo:"Garrett TFE731-2 (turbofán)"},
+  {matricula:"PT6A-20",modelo:"Banco de ensayo Pratt & Whitney PT6A-20",motores:1,tipo:"banco",motorTipo:"turbohelice",motorModelo:"Pratt & Whitney PT6A-20 (turbohélice)"},
+  {matricula:"MARBORE VI J",modelo:"Banco de ensayo Turbomeca Marboré VI J",motores:1,tipo:"banco",motorTipo:"turborreactor",motorModelo:"Turbomeca Marboré VI J (turborreactor)"},
+  {matricula:"MIRAGE",modelo:"Banco de ensayo Microturbo Mirage",motores:1,tipo:"banco",motorTipo:"turborreactor",motorModelo:"Microturbo Mirage (turbina de arranque / APU)"},
+  {matricula:"ATAR MIRAGE",modelo:"Banco de ensayo Microturbo Atar Mirage",motores:1,tipo:"banco",motorTipo:"turborreactor",motorModelo:"Microturbo turboarrancador Atar (turbina de arranque / APU)"}];
 const normMat=m=>(m||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 function listMissing(){ const have=new Set([...S.planes.values()].map(p=>normMat(p.matricula))); return LISTADO.filter(a=>!have.has(normMat(a.matricula))); }
 function renderListBox(){
   const miss=S.loaded&&S.db ? listMissing() : [];
   $("list-box").hidden=!miss.length;
-  $("list-txt").textContent=miss.length ? `Faltan cargar ${miss.length} aviones del listado del taller: ${miss.map(a=>a.matricula).join(", ")}.` : "";
+  $("list-txt").textContent=miss.length ? `Faltan cargar ${miss.length} del listado del taller: ${miss.map(a=>a.matricula).join(", ")}.` : "";
 }
 $("list-btn").addEventListener("click",async()=>{
   const b=$("list-btn"); b.disabled=true; msg("list-msg","Agregando…");
   try{
     for(const a of listMissing()){
       let id=slug(a.matricula); if(S.planes.has(id)) id+="-"+Date.now().toString(36);
-      await S.db.doc("aviones/"+id).set({matricula:a.matricula,modelo:a.modelo,notas:a.notas||"",motores:a.motores,motorModelo:"",limites:{},limitesFuente:"",
+      await S.db.doc("aviones/"+id).set({matricula:a.matricula,modelo:a.modelo,notas:a.notas||"",motores:a.motores,motorModelo:a.motorModelo||"",limites:{},limitesFuente:"",...(a.tipo?{tipo:a.tipo,motorTipo:a.motorTipo}:{}),
         estado:"ok",avisosAbiertos:0,manuales:[],creado:now(),ultimo:null});
     }
     msg("list-msg","Listo.","ok");
@@ -874,7 +963,7 @@ function fillForm(r,p){
     [["pm-motivo",d.motivo],["pm-trabajo",d.trabajo],["pm-sup",d.supervisa],["pm-hi",d.horaInicio],["pm-hf",d.horaFin],["pm-oat",d.oat],
      ["pm-hob1",d.horometroInicio],["pm-hob2",d.horometroFin],["pm-fuel",d.combustible],["pm-vac",d.vacio],["pm-c-fugas",d.sinFugas]].forEach(([i,v])=>set(i,v));
     SAFETY.forEach(([k])=>set("pm-c-"+k,d.seguridad?.[k]));
-    Object.entries(d.motores||{}).forEach(([e,o])=>PM.forEach(row=>{ if(row.t==="c"||row.t==="n") set(`pm-${e}-${row.k}`,o[row.k]); }));
+    Object.entries(d.motores||{}).forEach(([e,o])=>pmRows(p).forEach(row=>{ if(row.t==="c"||row.t==="n") set(`pm-${e}-${row.k}`,o[row.k]); }));
     checkPm();
   } else if(r.clase==="mant"){
     [["mt-tipo",d.tipoTrabajo],["mt-sis",d.sistema],["mt-ref",d.referencia],["mt-motivo",d.motivo],["mt-hc",d.horasCelula],
@@ -937,10 +1026,14 @@ function renderFleet(){
   if(!S.loaded){ box.innerHTML=`<div class="empty">Cargando aviones…</div>`; return; }
   const q=$("search").value.trim().toLowerCase();
   renderTrash();
-  const list=sortedPlanes().filter(p=>!p.eliminado).filter(p=>!q || (p.matricula+" "+(p.modelo||"")).toLowerCase().includes(q));
+  const all=sortedPlanes().filter(p=>!p.eliminado).filter(p=>!q || (p.matricula+" "+(p.modelo||"")).toLowerCase().includes(q));
   if(![...S.planes.values()].some(p=>!p.eliminado)){ box.innerHTML=`<div class="empty">Todavía no hay aviones cargados.<br>${S.role==="admin"?"Usá <b>Agregar avión</b> para cargar el primero con su matrícula.":"El administrador es quien los agrega."}</div>`; $("add-box").open=true; return; }
-  if(!list.length){ box.innerHTML=`<div class="empty">Ningún avión coincide con “${esc(q)}”.</div>`; return; }
-  box.innerHTML=list.map(p=>{
+  const list=all.filter(p=>!isBanco(p)), bancos=all.filter(isBanco);
+  $("bench-wrap").hidden=!bancos.length; $("benches").innerHTML=bancos.map(card).join("");
+  if(!all.length){ box.innerHTML=`<div class="empty">Ningún avión coincide con “${esc(q)}”.</div>`; return; }
+  box.innerHTML=list.length?list.map(card).join(""):(q?`<div class="empty">Ningún avión coincide con “${esc(q)}”.</div>`:"");
+}
+function card(p){
     const st=EST[p.estado]?p.estado:"ok", n=p.avisosAbiertos||0;
     const last=p.ultimo?`${esc(p.ultimo.tipo)} · ${esc(p.ultimo.autor)} · <span class="mono">${esc(fmt(p.ultimo.fecha))}</span>`:"Sin registros todavía";
     if(S.role==="alumno") return `<a class="plane" href="#${esc(p.id)}">
@@ -955,22 +1048,24 @@ function renderFleet(){
       <div class="small">${n?`<b>${n} aviso${n>1?"s":""} activo${n>1?"s":""}</b>`:"Sin avisos activos"}</div>
       ${vencLine(p)}
       <div class="small muted">${last}</div></a>`;
-  }).join("");
 }
 
+$("add-tipo").addEventListener("change",()=>{ const b=$("add-tipo").value==="banco";
+  $("add-reg-l").textContent=b?"Nombre del banco *":"Matrícula *"; $("add-reg").placeholder=b?"TFE731-2":"LV-ABC";
+  $("add-model").placeholder=b?"Garrett TFE731-2":"Cessna 152"; $("add-eng").closest(".field").hidden=b; $("add-mt-wrap").hidden=!b; });
 $("add-form").addEventListener("submit",async e=>{
   e.preventDefault();
   if(!S.db) return msg("add-msg","Sin conexión con la bitácora.","err");
-  const reg=$("add-reg").value.trim().toUpperCase();
+  const reg=$("add-reg").value.trim().toUpperCase(), banco=$("add-tipo").value==="banco";
   let id=slug(reg);
-  if(id.length<4) return msg("add-msg","Escribí una matrícula válida.","err");
+  if(id.length<4) return msg("add-msg",banco?"Escribí un nombre para el banco.":"Escribí una matrícula válida.","err");
   const same=[...S.planes.values()].find(x=>(x.matricula||"").toUpperCase()===reg);
   if(same) return msg("add-msg",same.eliminado?"Ese avión está en Eliminados: restauralo desde ahí.":"Ese avión ya está cargado.","err");
   // Si el código quedó ocupado por un avión al que se le cambió la matrícula, se usa otro
   if(S.planes.has(id)) id+="-"+Date.now().toString(36);
   try{
     await S.db.doc("aviones/"+id).set({matricula:reg,modelo:$("add-model").value.trim(),notas:$("add-notes").value.trim(),
-      motores:+$("add-eng").value,motorModelo:"",limites:{},limitesFuente:"",
+      motores:banco?1:+$("add-eng").value,motorModelo:"",limites:{},limitesFuente:"",...(banco?{tipo:"banco",motorTipo:$("add-mt").value}:{}),
       estado:"ok",avisosAbiertos:0,manuales:[],creado:now(),ultimo:null});
     $("add-reg").value=$("add-model").value=$("add-notes").value="";
     msg("add-msg","Agregado.","ok");
@@ -988,9 +1083,11 @@ function renderDetail(){
   $("d-reg").textContent=p.matricula;
   $("d-model").textContent=[p.modelo||"Modelo sin cargar", p.motorModelo, +p.motores===2?"bimotor":""].filter(Boolean).join(" · ");
   $("d-notes").textContent=p.notas||"";
+  $("sub-back").textContent=isBanco(p)?"← Volver al menú del banco":"← Volver al menú del avión";
+  $("back").textContent=isBanco(p)?"← Volver a la lista":"← Todos los aviones";
   const st=EST[p.estado]?p.estado:"ok";
   $("d-status").className="chip c-"+st; $("d-status").textContent=EST[st].label;
-  const sig=p.id+"|"+p.motores+"|"+JSON.stringify(p.limites||{});
+  const sig=p.id+"|"+p.motores+"|"+(p.tipo||"")+(p.motorTipo||"")+"|"+JSON.stringify(p.limites||{});
   if(S.builtFor!==sig){ S.builtFor=sig; buildSheets(p); fillEdit(p); }
   renderManuals(p); renderLog(); renderQR(p); renderVenc(p); renderFluidChecks(p); fillVencEditor(p);
 }
@@ -1001,7 +1098,7 @@ function buildSheets(p){
   const keep={}; document.querySelectorAll("#pm-table input").forEach(i=>keep[i.id]=i.type==="checkbox"?i.checked:i.value);
   const E=engines(p);
   $("pm-table").innerHTML=`<thead><tr><th>Parámetro</th>${E.map(([e,l])=>`<th data-e="${e}">${l}</th>`).join("")}<th>Límite</th></tr></thead><tbody>`+
-    PM.map(r=>`<tr><td>${r.l}</td>${E.map(([e])=>{
+    pmRows(p).map(r=>`<tr><td>${r.l}</td>${E.map(([e])=>{
       const id=`pm-${e}-${r.k}`;
       if(r.t==="c") return `<td data-e="${e}"><input type="checkbox" id="${id}" aria-label="${esc(r.l)}"></td>`;
       if(r.t==="calc") return `<td class="calc" data-e="${e}" id="${id}">–</td>`;
@@ -1010,7 +1107,10 @@ function buildSheets(p){
   Object.entries(keep).forEach(([id,v])=>{ const i=$(id); if(i){ if(i.type==="checkbox") i.checked=v; else i.value=v; } });
   const lv=limText(p,{min:"vacioMin",max:"vacioMax"});
   $("pm-vac").placeholder = lv?`Límite ${lv}`:"";
-  $("pm-limsrc").textContent = p.limitesFuente ? "Límites cargados de: "+p.limitesFuente : "Este avión no tiene límites cargados. Los carga el administrador en “Datos y límites”.";
+  $("pm-vac-wrap").hidden=isBanco(p); $("pm-c-calzas-l").hidden=$("pm-c-frenos-l").hidden=isBanco(p);
+  $("pm-fuel").placeholder=isBanco(p)?"Ej.: 200 L JP-1":"Ej.: 80 gal 100LL";
+  $("pm-limsrc").textContent = p.limitesFuente ? "Límites cargados de: "+p.limitesFuente : (isBanco(p)?"Este banco":"Este avión")+" no tiene límites cargados. Los carga el administrador en “Datos y límites”.";
+  $("e-state-l").textContent=isBanco(p)?"Cómo quedó el motor":"Cómo quedó el avión";
   $("mt-hm-wrap").innerHTML = E.map(([e,l])=>`<div data-e="${e}"><label for="mt-hm-${e}">Horas ${l.toLowerCase()}</label><input id="mt-hm-${e}" inputmode="decimal" class="mono"></div>`).join("");
   $("ref-list").innerHTML = (p.manuales||[]).map(m=>`<option value="${esc((m.grupo?m.grupo+", ":"")+m.titulo)}">`).join("");
   applyLado();
@@ -1041,16 +1141,16 @@ function readPm(p){
   const E=selEngines(p,"pm-lado"), motores={}, fuera=[];
   E.forEach(([e,el])=>{
     const o={};
-    PM.forEach(r=>{
+    pmRows(p).forEach(r=>{
       const i=$(`pm-${e}-${r.k}`);
       if(r.t==="c") o[r.k]=!!i?.checked;
       else if(r.t==="n") o[r.k]=num(i?.value);
     });
     o.dif = isNum(o.caidaL)&&isNum(o.caidaR) ? Math.abs(o.caidaL-o.caidaR) : null;
-    PM.forEach(r=>{ if(r.t!=="c" && outOf(p,r,o[r.k])) fuera.push(`${el}: ${r.l.replace(/ \(.*\)/,"")} ${o[r.k]} (límite ${limText(p,r)})`); });
+    pmRows(p).forEach(r=>{ if(r.t!=="c" && outOf(p,r,o[r.k])) fuera.push(`${el}: ${r.l.replace(/ \(.*\)/,"")} ${o[r.k]} (límite ${limText(p,r)})`); });
     motores[e]=o;
   });
-  const vac=num($("pm-vac").value);
+  const vac=isBanco(p)?null:num($("pm-vac").value);
   if(outOf(p,{min:"vacioMin",max:"vacioMax"},vac)) fuera.push(`Succión ${vac} inHg (límite ${limText(p,{min:"vacioMin",max:"vacioMax"})})`);
   return {motores,vac,fuera};
 }
@@ -1058,7 +1158,7 @@ function checkPm(){
   const p=plane(); if(!p) return;
   const {motores,fuera}=readPm(p);
   engines(p).forEach(([e])=>{
-    PM.forEach(r=>{
+    pmRows(p).forEach(r=>{
       const el=$(`pm-${e}-${r.k}`); if(!el) return;
       if(!motores[e]){ el.classList.remove("out"); return; }
       const bad=outOf(p,r,motores[e][r.k]);
@@ -1237,10 +1337,10 @@ function details(r,p){
       ["Horómetro",[d.horometroInicio,d.horometroFin].filter(isNum).join(" → ")],["OAT",isNum(d.oat)?d.oat+" °C":""],["Combustible",d.combustible],["Succión",isNum(d.vacio)?d.vacio+" inHg":""]]
       .filter(([,v])=>v);
     const E=Object.keys(d.motores||{}); const names={izq:"Izq.",der:"Der.",m:"Motor"};
-    const rows=PM.filter(row=>row.t!=="c" && E.some(e=>isNum(d.motores[e][row.k])));
+    const rows=pmRows(p).filter(row=>row.t!=="c" && E.some(e=>isNum(d.motores[e][row.k])));
     const tbl=rows.length?`<div class="tblwrap"><table class="mini"><tr><th></th>${E.map(e=>`<th>${names[e]||e}</th>`).join("")}</tr>${rows.map(row=>`<tr><th>${esc(row.l)}</th>${E.map(e=>{const v=d.motores[e][row.k];return `<td class="${outOf(p,row,v)?"out":""}">${isNum(v)?v:"–"}</td>`}).join("")}</tr>`).join("")}</table></div>`:"";
     const faltan=[...SAFETY.filter(([s])=>d.seguridad&&!d.seguridad[s]).map(([,l])=>l),...(d.sinFugas===false?["Sin fugas"]:[])];
-    const chk=E.filter(e=>PM.some(row=>row.t==="n"&&isNum(d.motores[e][row.k]))).flatMap(e=>PM.filter(row=>row.t==="c"&&d.motores[e][row.k]===false).map(row=>`${names[e]||e}: ${row.l}`));
+    const chk=E.filter(e=>pmRows(p).some(row=>row.t==="n"&&isNum(d.motores[e][row.k]))).flatMap(e=>pmRows(p).filter(row=>row.t==="c"&&d.motores[e][row.k]===false).map(row=>`${names[e]||e}: ${row.l}`));
     return `<div class="kv">${kv.map(([k,v])=>`<span><b>${k}:</b> ${esc(v)}</span>`).join("")}</div>${tbl}
       ${d.fuera?.length?`<div class="small" style="color:var(--stop)"><b>Fuera de límite:</b> ${d.fuera.map(esc).join(" · ")}</div>`:""}
       ${faltan.length||chk.length?`<div class="small muted">Sin tildar: ${esc([...faltan,...chk].join(", "))}</div>`:""}`;
@@ -1311,7 +1411,7 @@ async function refreshSummary(id){
 
 /* ---------- Imagen de cada avión en la lista ---------- */
 // Imagen por matrícula (sin guiones ni espacios), así sigue andando si se corrige la matrícula
-const PLANE_IMG = {"T143":"img/t-143.png","T133":"img/t-133.png","C010":"img/c-010.png","E011":"img/e-011.png","H08":"img/h-08.png","E225":"img/morane-e225.png","LC1":"img/lc-1.png"};
+const PLANE_IMG = {"T143":"img/t-143.png","T133":"img/t-133.png","C010":"img/c-010.png","E011":"img/e-011.png","H08":"img/h-08.png","E225":"img/morane-e225.png","LC1":"img/lc-1.png","TFE7312":"img/tfe731-2.png","PT6A20":"img/pt6a-20.png","MARBOREVIJ":"img/marbore-vi.png","MIRAGE":"img/microturbo-mirage.png","ATARMIRAGE":"img/microturbo-atar-mirage.png"};
 const planeImg = p => { const src=PLANE_IMG[(p.matricula||"").toUpperCase().replace(/[^A-Z0-9]/g,"")];
   return src ? `<img class="plane-img" src="${src}" alt="${esc(p.modelo||"")} ${esc(p.matricula)}" loading="lazy">` : ""; };
 
@@ -1323,7 +1423,12 @@ const VENC_DEF = [
   {id:"amort",nombre:"Amortiguadores (líquido y nitrógeno)",horas:100,meses:12},
   {id:"bat",nombre:"Batería (electrolito)",dias:30}
 ];
-const vencItems = p => Array.isArray(p?.vencimientos) ? p.vencimientos : VENC_DEF;
+// Bancos de ensayo: valores provisorios hasta que el administrador cargue los del manual del motor
+const VENC_BANCO = [
+  {id:"aceite",nombre:"Aceite y filtro de motor",horas:100,meses:12,porMotor:true},
+  {id:"bat",nombre:"Batería de arranque (electrolito)",dias:30}
+];
+const vencItems = p => Array.isArray(p?.vencimientos) ? p.vencimientos : isBanco(p) ? VENC_BANCO : VENC_DEF;
 function vencKeys(p){
   const E=engines(p), out=[];
   vencItems(p).forEach(it=>{
@@ -1541,16 +1646,18 @@ $("d-qr").addEventListener("click",async e=>{
 });
 
 /* ---------- Editar / borrar ---------- */
-$("ed-lims").innerHTML = LIMS.map(([k,l])=>`<div class="field"><label for="lim-${k}">${l}</label><input id="lim-${k}" inputmode="decimal" class="mono"></div>`).join("");
+function buildLims(p){ const t=isTP(p)?"tp":isTJ(p)?"tj":isBanco(p)?"banco":"avion"; if($("ed-lims").dataset.t===t) return; $("ed-lims").dataset.t=t;
+  $("ed-lims").innerHTML = limRows(p).map(([k,l])=>`<div class="field"><label for="lim-${k}">${l}</label><input id="lim-${k}" inputmode="decimal" class="mono"></div>`).join(""); }
 function fillEdit(p){
+  buildLims(p);
   if($("edit-box").contains(document.activeElement)) return;
   $("ed-mat").value=p.matricula||""; $("ed-model").value=p.modelo||""; $("ed-notes").value=p.notas||""; $("ed-motor").value=p.motorModelo||"";
   $("ed-eng").value=String(+p.motores===2?2:1); $("ed-limsrc").value=p.limitesFuente||"";
-  LIMS.forEach(([k])=>$("lim-"+k).value=isNum(p.limites?.[k])?p.limites[k]:"");
+  limRows(p).forEach(([k])=>$("lim-"+k).value=isNum(p.limites?.[k])?p.limites[k]:"");
 }
 $("edit-form").addEventListener("submit",async e=>{
   e.preventDefault();
-  const limites={}; LIMS.forEach(([k])=>{ const v=num($("lim-"+k).value); if(v!==null) limites[k]=v; });
+  const limites={}; limRows(plane()).forEach(([k])=>{ const v=num($("lim-"+k).value); if(v!==null) limites[k]=v; });
   // La matrícula se puede corregir; el avión conserva su código interno, así el QR impreso sigue funcionando
   const mat=$("ed-mat").value.trim().toUpperCase();
   if(slug(mat).length<4) return msg("ed-msg","Escribí una matrícula válida.","err");
@@ -1597,13 +1704,14 @@ function buildPdf(r,p){
   if(r.clase==="pm"){
     kv([...(d.lado?[["Motor probado",LADO[d.lado]],["",""]]:[]),["Motivo",d.motivo],["Trabajo relacionado",d.trabajo],["Supervisó",d.supervisa],["Arranque / corte",[d.horaInicio,d.horaFin].filter(Boolean).join(" / ")],
         ["Horómetro inicio",nv(d.horometroInicio)],["Horómetro final",nv(d.horometroFin)],["Temp. exterior",isNum(d.oat)?d.oat+" °C":"-"],["Combustible",d.combustible]],"Datos de la prueba");
-    kv([...SAFETY.map(([k,l])=>[l,yn(d.seguridad?.[k])]),["Sin fugas tras el corte",yn(d.sinFugas)]],"Seguridad");
+    kv([...SAFETY.filter(([k])=>!isBanco(p)||!["calzas","frenos"].includes(k)).map(([k,l])=>[l,yn(d.seguridad?.[k])]),["Sin fugas tras el corte",yn(d.sinFugas)]],"Seguridad");
+    const PMR=pmRows(p);
     const E=Object.keys(d.motores||{}); const names={izq:"Motor izq.",der:"Motor der.",m:"Motor"};
     doc.autoTable({...base,startY:y,head:[["Parámetro",...E.map(e=>names[e]||e),"Límite"]],
-      body:[...PM.map(row=>[pdfTxt(row.l),...E.map(e=>{const v=d.motores[e][row.k]; return row.t==="c"?yn(v):nv(v);}),pdfTxt(limText(p,row))]),
-            ["Succión / vacío (inHg)",{content:nv(d.vacio),colSpan:E.length},pdfTxt(limText(p,{min:"vacioMin",max:"vacioMax"}))]],
-      didParseCell:c=>{ if(c.section!=="body"||c.column.index<1||c.column.index>E.length||c.row.index>=PM.length) return;
-        const row=PM[c.row.index]; const v=d.motores[E[c.column.index-1]]?.[row.k]; if(row.t!=="c"&&outOf(p,row,v)){ c.cell.styles.textColor=red; c.cell.styles.fontStyle="bold"; } }});
+      body:[...PMR.map(row=>[pdfTxt(row.l),...E.map(e=>{const v=d.motores[e][row.k]; return row.t==="c"?yn(v):nv(v);}),pdfTxt(limText(p,row))]),
+            ...(isBanco(p)?[]:[["Succión / vacío (inHg)",{content:nv(d.vacio),colSpan:E.length},pdfTxt(limText(p,{min:"vacioMin",max:"vacioMax"}))]])],
+      didParseCell:c=>{ if(c.section!=="body"||c.column.index<1||c.column.index>E.length||c.row.index>=PMR.length) return;
+        const row=PMR[c.row.index]; const v=d.motores[E[c.column.index-1]]?.[row.k]; if(row.t!=="c"&&outOf(p,row,v)){ c.cell.styles.textColor=red; c.cell.styles.fontStyle="bold"; } }});
     y=doc.lastAutoTable.finalY+3.5;
     if(d.fuera?.length){ doc.autoTable({...base,startY:y,head:[["Fuera de límite"]],headStyles:{fillColor:[251,227,227],textColor:red,fontStyle:"bold"},body:d.fuera.map(f=>[pdfTxt(f)])}); y=doc.lastAutoTable.finalY+3.5; }
   }
@@ -1694,8 +1802,8 @@ function renderMenu(p){
     registro:["Nuevo registro",S.role==="alumno"?"Lo completás y lo aprueba tu profesor":"Puesta en marcha, mantenimiento u observación"],
     historial:["Historial", n?`${n} aviso${n>1?"s":""} activo${n>1?"s":""}`:"Registros y calendario", n?"t-warn":""],
     manuales:["Manuales",`${docs} documento${docs===1?"":"s"}`],
-    qr:["Código QR","Etiqueta para imprimir y pegar en el avión"],
-    editar:["Datos y límites","Modelo, motores, límites, vencimientos y eliminar avión"],
+    qr:["Código QR",isBanco(p)?"Etiqueta para imprimir y pegar en el banco":"Etiqueta para imprimir y pegar en el avión"],
+    editar:["Datos y límites",isBanco(p)?"Modelo, motor, límites y eliminar banco":"Modelo, motores, límites, vencimientos y eliminar avión"],
     venc:["Vencimientos",vw?(vw.v.cls==="none"?"Falta cargar el último cambio":`${vw.k.label.replace(/ \(.*?\)/,"")}: ${V_LBL[vw.v.cls].toLowerCase()}`):"Aceite, hidráulico y otros fluidos",vw&&(vw.v.cls==="over"||vw.v.cls==="warn")?"t-warn":""]
   };
   const keys = S.role==="admin" ? ["historial","venc","editar","manuales","qr"] : S.role==="alumno" ? ["registro","venc","manuales"] : ["registro","historial","venc","manuales","qr"];

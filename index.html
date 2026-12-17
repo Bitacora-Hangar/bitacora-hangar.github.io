@@ -547,6 +547,7 @@ const EST = {
 };
 const KINDS = {pm:"Puesta en marcha",mant:"Mantenimiento",obs:"Observación",comb:"Carga de combustible"};
 const CB_CHECKS = [["tierra","Puesta a tierra"],["motor","Motores apagados"],["ext","Extintor"],["tapas","Tapas cerradas"]];
+const SISTEMAS_BANCO = ["Motor (general)","Aceite y detector de partículas","Combustible e inyectores","Encendido (bujías y excitador)","Compresor","Sección caliente (cámara y turbina)","Arranque","Instrumentos del banco","Estructura del banco","Otro"];
 const SISTEMAS = ["Motor","Hélice","Combustible","Aceite","Tren, ruedas y frenos","Hidráulico","Controles de vuelo","Instrumentos","Eléctrico","Calefacción y ventilación","Estructura / ala / fuselaje","Interior","Otro"];
 // Límites configurables por avión (claves guardadas en aviones/<id>.limites)
 const LIMS = [
@@ -584,6 +585,7 @@ const LIMS_T = [
   ["combPresMin","Presión combustible mín. (psi)"],["combPresMax","Presión combustible máx. (psi)"],["arranqueMax","Tiempo de arranque máx. (s)"]
 ];
 const PM_T = [
+  {k:"presLugar",l:"Presión del lugar (inHg, altímetro en 29,92)",t:"n"},
   {k:"aceiteQts",l:"Aceite antes (qts)",t:"n"},
   {k:"p30",l:"Presión de aceite al arrancar",t:"c"},
   {k:"tArr",l:"Tiempo de arranque hasta ralentí (s)",t:"n",max:"arranqueMax"},
@@ -598,6 +600,7 @@ const PM_T = [
   {k:"n1Max",l:"N1 máximo alcanzado (%)",t:"n",max:"n1Max"},
   {k:"n2Max",l:"N2 máximo alcanzado (%)",t:"n",max:"n2Max"},
   {k:"ittMax",l:"ITT a máxima potencia (°C)",t:"n",max:"ittMax"},
+  {k:"surge",l:"Válvula de alivio del compresor OK",t:"c"},
   {k:"aceleracion",l:"Aceleración y desaceleración normales",t:"c"},
   {k:"tRodaje",l:"Tiempo de detención al cortar (s)",t:"n"}
 ];
@@ -841,6 +844,7 @@ $("list-btn").addEventListener("click",async()=>{
   b.disabled=false;
 });
 
+const sistemas = p => isBanco(p)?SISTEMAS_BANCO:SISTEMAS;
 $("mt-sis").innerHTML = SISTEMAS.map(s=>`<option>${s}</option>`).join("");
 
 /* ---------- Registros de alumnos ---------- */
@@ -1107,7 +1111,8 @@ function buildSheets(p){
   Object.entries(keep).forEach(([id,v])=>{ const i=$(id); if(i){ if(i.type==="checkbox") i.checked=v; else i.value=v; } });
   const lv=limText(p,{min:"vacioMin",max:"vacioMax"});
   $("pm-vac").placeholder = lv?`Límite ${lv}`:"";
-  $("pm-vac-wrap").hidden=isBanco(p); $("pm-c-calzas-l").hidden=$("pm-c-frenos-l").hidden=isBanco(p);
+  $("pm-vac-wrap").hidden=isBanco(p);
+  $("mt-sis").innerHTML = sistemas(p).map(s=>`<option>${esc(s)}</option>`).join(""); $("pm-c-calzas-l").hidden=$("pm-c-frenos-l").hidden=isBanco(p);
   $("pm-fuel").placeholder=isBanco(p)?"Ej.: 200 L JP-1":"Ej.: 80 gal 100LL";
   $("pm-limsrc").textContent = p.limitesFuente ? "Límites cargados de: "+p.limitesFuente : (isBanco(p)?"Este banco":"Este avión")+" no tiene límites cargados. Los carga el administrador en “Datos y límites”.";
   $("e-state-l").textContent=isBanco(p)?"Cómo quedó el motor":"Cómo quedó el avión";

@@ -819,6 +819,7 @@ const LISTADO=[
   {matricula:"TFE731-2",modelo:"Banco de ensayo Garrett TFE731-2",motores:1,tipo:"banco",motorTipo:"turbofan",motorModelo:"Garrett TFE731-2 (turbofán)"},
   {matricula:"PT6A-20",modelo:"Banco de ensayo Pratt & Whitney PT6A-20",motores:1,tipo:"banco",motorTipo:"turbohelice",motorModelo:"Pratt & Whitney PT6A-20 (turbohélice)"},
   {matricula:"MARBORE VI J",modelo:"Banco de ensayo Turbomeca Marboré VI J",motores:1,tipo:"banco",motorTipo:"turborreactor",motorModelo:"Turbomeca Marboré VI J (turborreactor)"},
+  {matricula:"MIRAGE",modelo:"Banco de ensayo Microturbo Mirage",motores:1,tipo:"banco",motorTipo:"turborreactor",motorModelo:"Microturbo Mirage (turbina de arranque / APU)"},
   {matricula:"ATAR MIRAGE",modelo:"Banco de ensayo Microturbo Atar Mirage",motores:1,tipo:"banco",motorTipo:"turborreactor",motorModelo:"Microturbo turboarrancador Atar (turbina de arranque / APU)"}];
 const normMat=m=>(m||"").toUpperCase().replace(/[^A-Z0-9]/g,"");
 function listMissing(){ const have=new Set([...S.planes.values()].map(p=>normMat(p.matricula))); return LISTADO.filter(a=>!have.has(normMat(a.matricula))); }
@@ -1410,7 +1411,7 @@ async function refreshSummary(id){
 
 /* ---------- Imagen de cada avión en la lista ---------- */
 // Imagen por matrícula (sin guiones ni espacios), así sigue andando si se corrige la matrícula
-const PLANE_IMG = {"T143":"img/t-143.png","T133":"img/t-133.png","C010":"img/c-010.png","E011":"img/e-011.png","H08":"img/h-08.png","E225":"img/morane-e225.png","LC1":"img/lc-1.png","TFE7312":"img/tfe731-2.png","PT6A20":"img/pt6a-20.png","MARBOREVIJ":"img/marbore-vi.png","ATARMIRAGE":"img/microturbo-atar-mirage.png"};
+const PLANE_IMG = {"T143":"img/t-143.png","T133":"img/t-133.png","C010":"img/c-010.png","E011":"img/e-011.png","H08":"img/h-08.png","E225":"img/morane-e225.png","LC1":"img/lc-1.png","TFE7312":"img/tfe731-2.png","PT6A20":"img/pt6a-20.png","MARBOREVIJ":"img/marbore-vi.png","MIRAGE":"img/microturbo-mirage.png","ATARMIRAGE":"img/microturbo-atar-mirage.png"};
 const planeImg = p => { const src=PLANE_IMG[(p.matricula||"").toUpperCase().replace(/[^A-Z0-9]/g,"")];
   return src ? `<img class="plane-img" src="${src}" alt="${esc(p.modelo||"")} ${esc(p.matricula)}" loading="lazy">` : ""; };
 
